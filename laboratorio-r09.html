@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TWIN · Laboratório de Avaliação Humana</title>
+<style>
+*{box-sizing:border-box}body{font:16px system-ui;background:#f8fafc;color:#172033;max-width:500px;margin:auto;padding:16px}h1{letter-spacing:5px;margin:8px 0}small{color:#475569}select,button{font:inherit;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;color:inherit}select{width:100%}svg{width:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}button:disabled{opacity:.4}.stats,.actions{display:flex;justify-content:space-between;gap:8px;margin:12px 0}.stats span{display:block;font-size:22px;font-weight:bold}.actions button{flex:1}#msg{min-height:48px}g:focus-visible rect{stroke:#111;stroke-width:5}button[aria-pressed="true"]{background:#172033;color:white;border-color:#172033}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);font-size:.85rem}
+#completion{padding:12px;border:1px solid #cbd5e1;border-radius:10px;margin:12px 0}
+#completion p{margin:8px 0}#progress{display:block;margin-top:6px}
+#export{margin:12px 0} @media(max-width:360px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+[hidden]{display:none!important}
+body{max-width:500px}
+section,details{margin:1rem 0}
+label{display:block;margin:.6rem 0 .25rem}
+fieldset{border:1px solid #cbd5e1;border-radius:10px;padding:.75rem}
+fieldset input,textarea{font:inherit;padding:.5rem;max-width:100%;border:1px solid #cbd5e1;border-radius:8px}
+textarea{width:100%;box-sizing:border-box}
+.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.field-grid input{width:5rem}
+.actions{flex-wrap:wrap}
+.stats{grid-template-columns:1fr 1fr}
+#board{touch-action:none;overflow:visible}
+#board [data-i]{touch-action:none}
+#msg{min-height:0}
+#storageStatus{color:#9a3412}
+@media(max-width:360px){.field-grid{grid-template-columns:1fr}}
+</style>
+<h1>TWIN</h1><small>BRIDGE · LABORATÓRIO DE AVALIAÇÃO HUMANA</small>
+<section aria-label="Segunda rodada">
+<label for="scheduled">Segunda rodada</label><select id="scheduled"></select>
+</section>
+<details id="experimental" hidden><summary>Desafios experimentais</summary>
+<label for="extra">Selecione um desafio</label><select id="extra"></select></details>
+<div class="stats"><div>Pares restantes<span id="pairs"></span></div><div>Jogadas<span id="moves"></span></div></div>
+<div class="actions"><button id="bridgeMode" aria-pressed="true">Pontes</button><button id="barrierMode" aria-pressed="false">Barreiras</button></div>
+<svg id="board" viewBox="0 0 320 320" aria-label="Tabuleiro"></svg>
+<p id="msg" role="status"></p>
+<div class="actions"><button id="undo">Desfazer</button><button id="reset">Reiniciar</button><button id="pause">Interromper</button><button id="resume" hidden>Retomar</button></div>
+<div class="actions" id="exitTools" hidden><button id="abandon">Encerrar sem concluir</button><button id="newAttempt" hidden>Nova tentativa</button></div>
+<form id="feedback" hidden>
+<fieldset><legend>Avaliação opcional · <span id="feedbackCode"></span></legend>
+<div class="field-grid">
+<div><label for="difficulty">Dificuldade percebida (0–10)</label><input id="difficulty" type="number" inputmode="numeric" min="0" max="10" step="1"></div>
+<div><label for="effort">Trabalho exigido (0–10)</label><input id="effort" type="number" inputmode="numeric" min="0" max="10" step="1"></div>
+<div><label for="focus">Concentração (0–10)</label><input id="focus" type="number" inputmode="numeric" min="0" max="10" step="1"></div>
+</div>
+<label for="strategy">Precisou modificar sua estratégia habitual?</label>
+<select id="strategy"><option value="">—</option><option>Não</option><option>Parcialmente</option><option>Significativamente</option><option>Não possuo uma estratégia definida</option></select>
+<label for="replay">Jogaria novamente para melhorar seu desempenho?</label>
+<select id="replay"><option value="">—</option><option>Sim</option><option>Talvez</option><option>Não</option></select>
+<label for="notes">Observações</label><textarea id="notes" rows="3" maxlength="2000" placeholder="Evite incluir nomes ou outros dados pessoais"></textarea>
+<button type="submit">Salvar avaliação</button>
+</fieldset>
+</form>
+<section aria-label="Exportação">
+<label for="attempts">Partida para exportar</label><select id="attempts"></select>
+<div class="actions"><button id="exportOne">Exportar partida</button><button id="exportAll">Exportar todas</button></div>
+<p id="storageStatus" role="status"></p>
+</section>
+<details><summary>Como jogar e participar</summary><p>Arraste ou toque na peça e no destino. Uma ponte ativa permite deslocar a peça para uma vaga adjacente ou eliminar um par igual adjacente. Ao eliminar o par, a ponte usada é retirada. Termine quando todas as peças forem eliminadas. Pontes e Barreiras mudam somente a visualização.</p><p>Comece pelo R01 e siga a ordem da lista. Interrompa quando quiser e use Retomar para continuar. Os registros permanecem no navegador e só saem dele se você exportar e compartilhar o arquivo.</p></details>
+<script>
+const data = [{"code": "R01", "label": "R01", "section": "avaliacao", "board": [7, 4, 3, 6, 8, 1, 2, 5, 3, 1, 2, 5, 8, 4, 6, 7], "edges": [[0, 1], [0, 4], [1, 2], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [5, 6], [5, 9], [6, 7], [6, 10], [8, 9], [8, 12], [9, 10], [9, 13], [11, 15], [12, 13], [13, 14], [14, 15]]}, {"code": "R02", "label": "R02", "section": "avaliacao", "board": [6, 1, 1, 5, 8, 5, 7, 3, 4, 2, 2, 3, 4, 7, 6, 8], "edges": [[0, 1], [0, 4], [1, 2], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 8], [5, 9], [7, 11], [8, 12], [9, 10], [9, 13], [10, 11], [10, 14], [11, 15], [12, 13], [14, 15]]}, {"code": "R03", "label": "R03", "section": "avaliacao", "board": [7, 4, 3, 6, 8, 1, 2, 5, 3, 1, 2, 5, 8, 7, 6, 4], "edges": [[0, 1], [0, 4], [1, 2], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [5, 6], [5, 9], [6, 7], [6, 10], [8, 9], [8, 12], [9, 10], [9, 13], [10, 11], [10, 14], [11, 15], [12, 13], [13, 14], [14, 15]]}, {"code": "R04", "label": "R04", "section": "avaliacao", "board": [6, 1, 1, 6, 4, 5, 7, 3, 8, 8, 5, 3, 4, 2, 2, 7], "edges": [[0, 1], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 8], [5, 9], [6, 7], [7, 11], [8, 9], [8, 12], [9, 13], [10, 11], [10, 14], [11, 15], [12, 13], [13, 14], [14, 15]]}, {"code": "R05", "label": "R05", "section": "avaliacao", "board": [6, 1, 1, 5, 4, 8, 3, 6, 8, 4, 3, 5, 7, 2, 2, 7], "edges": [[0, 1], [0, 4], [1, 2], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 8], [5, 9], [6, 7], [6, 10], [8, 9], [8, 12], [9, 13], [10, 11], [10, 14], [11, 15], [12, 13], [13, 14], [14, 15]]}, {"code": "R06", "label": "R06", "section": "avaliacao", "board": [6, 1, 1, 6, 4, 5, 3, 8, 8, 4, 3, 5, 7, 2, 2, 7], "edges": [[0, 1], [0, 4], [1, 2], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 8], [5, 9], [6, 7], [6, 10], [8, 9], [8, 12], [9, 13], [10, 11], [10, 14], [11, 15], [12, 13], [13, 14], [14, 15]]}, {"code": "R07", "label": "R07", "section": "avaliacao", "board": [3, 8, 7, 6, 4, 5, 1, 2, 4, 6, 1, 2, 8, 5, 7, 3], "edges": [[0, 1], [0, 4], [1, 2], [2, 3], [2, 6], [3, 7], [4, 5], [5, 6], [6, 7], [6, 10], [7, 11], [8, 9], [8, 12], [9, 10], [9, 13], [10, 11], [10, 14], [11, 15], [13, 14], [14, 15]]}, {"code": "R08", "label": "R08", "section": "avaliacao", "board": [1, 8, 4, 4, 1, 8, 3, 6, 3, 6, 7, 7, 2, 2, 5, 5], "edges": [[0, 1], [1, 2], [1, 5], [2, 3], [3, 7], [4, 5], [4, 8], [5, 6], [6, 7], [8, 9], [9, 10], [10, 11], [11, 15], [12, 13], [13, 14], [14, 15]]}, {"code": "R09", "label": "R09", "section": "avaliacao", "board": [6, 1, 1, 5, 8, 5, 7, 3, 4, 2, 2, 3, 4, 7, 6, 8], "edges": [[0, 1], [0, 4], [1, 2], [1, 5], [2, 3], [4, 5], [4, 8], [5, 9], [6, 7], [7, 11], [8, 9], [8, 12], [9, 10], [9, 13], [10, 11], [10, 14], [11, 15], [12, 13], [14, 15]]}];
+const colors=['','#185ABD','#008577','#C65A11','#783CB5','#C52C48','#91C53D','#374151','#F2C230'];let b,e,s,h;let mode="bridge";const $=id=>document.getElementById(id);function legal(i,j){return i!==j&&!!b[i]&&e.some(([u,v])=>(u===i&&v===j)||(v===i&&u===j))&&(!b[j]||b[i]===b[j])}function transition(i,j){if(!legal(i,j))return false;h.push([b.slice(),e.slice()]);if(b[i]===b[j]){b[i]=b[j]=0;e=e.filter(([u,v])=>!((u===i&&v===j)||(v===i&&u===j)));return 'elim'}b[j]=b[i];b[i]=0;return 'slide'}function init(k){b=data[k].board.slice();e=data[k].edges.slice();s=-1;h=[]}function undo(){if(!h.length)return false;[b,e]=h.pop();s=-1;return true}function render(){const xy=i=>[47+i%4*75,47+Math.floor(i/4)*75];const all=[];for(let i=0;i<16;i++){if(i%4<3)all.push([i,i+1]);if(i<12)all.push([i,i+4])}const blocked=all.filter(([i,j])=>!e.some(([u,v])=>u===i&&v===j||u===j&&v===i));$('board').innerHTML=(mode==="barrier"?'<rect x="8" y="8" width="304" height="304" rx="12" fill="#dbe3ed" stroke="#64748b" stroke-width="3"/>':'')+(mode==="bridge"?e:[]).map(([i,j])=>{let [x,y]=xy(i),[u,v]=xy(j);return `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="#94a3b8" stroke-width="5"/>`}).join('')+b.map((n,i)=>{let [x,y]=xy(i);return `<g tabindex="0" role="button" aria-label="Posição ${i+1}, ${n||'vazia'}" data-i="${i}" style="cursor:pointer"><rect x="${x-(mode==='barrier'?33:27)}" y="${y-(mode==='barrier'?33:27)}" width="${mode==='barrier'?66:54}" height="${mode==='barrier'?66:54}" rx="10" fill="${n?colors[n]:'#e2e8f0'}" stroke="${i===s?'#111827':s>=0&&legal(s,i)?'#16a34a':'#cbd5e1'}" stroke-width="${i===s||s>=0&&legal(s,i)?5:1}"/><text x="${x}" y="${y+10}" text-anchor="middle" font-size="29" font-weight="bold" fill="${n===6||n===8?'#18210e':'white'}" pointer-events="none">${n||''}</text></g>`}).join('')+(mode==="barrier"?blocked.map(([i,j])=>{const [x,y]=xy(i),[u,v]=xy(j),mx=(x+u)/2,my=(y+v)/2;return '<line x1="'+(mx-(x===u?33:0))+'" y1="'+(my-(y===v?33:0))+'" x2="'+(mx+(x===u?33:0))+'" y2="'+(my+(y===v?33:0))+'" stroke="#b91c1c" stroke-width="7" stroke-linecap="round" pointer-events="none"/>'}).join(''):'');$('board').querySelectorAll('[data-i]').forEach(g=>{g.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();choose(+g.dataset.i)}}});$('pairs').textContent=b.filter(Boolean).length/2;$('moves').textContent=h.length;$('undo').disabled=!h.length;renderStatus()}
+const VERSION = 'bridge-laboratorio-r09-1.0';
+const RULES = 'bridge-4x4-v1';
+const KEY = 'twin.bridge.avaliacao-r09.v1';
+const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('');
+let lastSaved = null;
+let saved = {};
+try {
+  lastSaved = localStorage.getItem(KEY);
+  saved = JSON.parse(lastSaved) || {};
+} catch (_) {}
+if (!saved.player || !Array.isArray(saved.attempts)) saved = {player:uid(), attempts:[], selected:null};
+let current = null;
+let runningSince = null;
+const names = {active:'Em andamento', paused:'Interrompida', solved:'Concluída', abandoned:'Encerrada'};
+
+function persist() {
+  try {
+    if (localStorage.getItem(KEY) !== lastSaved) throw Error('Outra aba alterou o registro');
+    const serialized = JSON.stringify(saved);
+    localStorage.setItem(KEY, serialized);
+    lastSaved = serialized;
+    $('storageStatus').textContent = '';
+  } catch (_) {
+    $('storageStatus').textContent =
+      'O salvamento nesta aba está indisponível. Exporte os registros antes de fechar a página.';
+  }
+}
+function stopClock() {
+  if (runningSince !== null) current.active_ms += Math.max(0, performance.now() - runningSince);
+  runningSince = null;
+}
+function startClock() {
+  if (runningSince === null && !document.hidden && current.status === 'active') runningSince = performance.now();
+}
+function event(type, detail = {}) {
+  const running = runningSince !== null;
+  stopClock();
+  const elapsed = Math.round(current.active_ms);
+  const movement = type === 'slide' || type === 'elim';
+  current.events.push({type, elapsed_ms:elapsed,
+    interval_ms:movement ? elapsed - current.last_movement_ms : null,
+    board:b.slice(), bridges:e.map(edge => edge.slice()), route_moves:h.length,
+    status:current.status, ...detail});
+  if (movement) current.last_movement_ms = elapsed;
+  persist();
+  if (running) startClock();
+}
+function start(index) {
+  const puzzle = data[index];
+  init(index);
+  current = {
+    id:uid(), challenge:puzzle.code, group:puzzle.section, game_version:VERSION, rules_version:RULES,
+    initial:{board:puzzle.board.slice(),bridges:puzzle.edges.map(x=>x.slice())},
+    status:'active', active_ms:0, last_movement_ms:0, route:[], events:[], feedback:null
+  };
+  saved.attempts.push(current);
+  saved.selected = current.id;
+  event('start');
+  startClock();
+}
+function load(attempt) {
+  const index = data.findIndex(row => row.code === attempt.challenge);
+  if (index < 0) return false;
+  init(index);
+  for (const [from,to] of attempt.route) {
+    if (!transition(from,to)) { init(index); return false; }
+  }
+  current = attempt;
+  saved.selected = current.id;
+  persist();
+  return true;
+}
+function end(next, reason) {
+  clearDrag();
+  stopClock();
+  s = -1;
+  current.status = next;
+  event(next === 'paused' ? 'pause' : reason==='restart' ? 'restart' : 'abandon', {reason});
+}
+function selectChallenge(code) {
+  const index = data.findIndex(row => row.code === code);
+  if (index < 0 || current.challenge === code) return;
+  if (current.status === 'active') end('paused','switch');
+  const previous = [...saved.attempts].reverse().find(a=>a.challenge===code && a.status==='paused');
+  if (!previous || !load(previous)) start(index);
+  updateChallenge();
+}
+function updateChallenge() {
+  const puzzle = data.find(x=>x.code===current.challenge);
+  $('scheduled').value = puzzle.section==='experimental' ? '' : current.challenge;
+  $('extra').value = puzzle.section==='experimental' ? current.challenge : '';
+  if (puzzle.section==='experimental') $('experimental').open=true;
+  $('msg').textContent = 'Desafio '+current.challenge+' · '+names[current.status];
+  render();
+  $('attempts').value=current.id;
+  syncFeedback();
+}
+function choose(i) {
+  if (current.status!=='active') return;
+  const from = s;
+  const action = from>=0 && transition(from,i);
+  if (action) {
+    const [prior] = h.at(-1);
+    current.route.push([from,i]);
+    s = -1;
+    if (!b.some(Boolean)) { stopClock(); current.status = 'solved'; }
+    event(action,{from,to:i,piece:prior[from],removed_bridge:action==='elim'?[from,i].sort((a,b)=>a-b):null});
+    $('msg').textContent = !b.some(Boolean)? 'Desafio concluído.' :
+      action==='elim' ? 'Par eliminado.' : 'Peça deslocada.';
+    if (current.status==='solved') {
+      $('attempts').value=current.id;
+      syncFeedback();
+    }
+  } else if (b[i]) {
+    s = s===i ? -1 : i;
+    $('msg').textContent = s>=0?'Escolha um destino destacado.':'Selecione uma peça.';
+  }
+  render();
+}
+function feedbackAttempt() {
+  return saved.attempts.find(a=>a.id===$('attempts').value) || current;
+}
+function syncFeedback() {
+  const target=feedbackAttempt();
+  const values=target.feedback || {};
+  $('feedback').hidden=target.status==='active';
+  $('feedbackCode').textContent=target.challenge;
+  for (const name of ['difficulty','effort','focus','strategy','replay','notes']) {
+    $(name).value=values[name] ?? '';
+  }
+}
+function renderStatus() {
+  $('undo').disabled = !h.length || current.status!=='active';
+  $('pause').hidden = current.status!=='active';
+  $('resume').hidden = current.status!=='paused';
+  $('reset').disabled = current.status==='abandoned';
+  $('exitTools').hidden = !['paused','abandoned'].includes(current.status);
+  $('abandon').hidden = current.status!=='paused';
+  $('newAttempt').hidden = current.status!=='abandoned';
+  const selection = $('attempts').value || current.id;
+  const options = saved.attempts.map((a,i)=>[a.id,(i+1)+' · '+a.challenge+' · '+names[a.status]]);
+  if ($('attempts').options.length!==options.length) {
+    $('attempts').replaceChildren(...options.map(([id,label])=>new Option(label,id)));
+  } else {
+    options.forEach(([,label],i)=>{ $('attempts').options[i].text=label; });
+  }
+  $('attempts').value = selection;
+}
+function exportRecords(individual) {
+  if (current.status==='active') event('checkpoint',{reason:'export'});
+  const attempts = individual ? saved.attempts.filter(a=>a.id===$('attempts').value) : saved.attempts;
+  const blob = new Blob([JSON.stringify({schema:'twin-human-v2',player:saved.player,
+    game_version:VERSION,rules_version:RULES,attempts}, null, 2)],{type: 'application/json'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href=url;
+  link.download=individual?'TWIN_partida.json':'TWIN_trajetorias.json';
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function boot() {
+  const fill=(id,rows)=>$(id).replaceChildren(new Option('Selecione um desafio',''),
+                                               ...rows.map(r=>new Option(r.label,r.code)));
+  fill('scheduled',data.filter(r=>r.section!=='experimental'));
+  fill('extra',data.filter(r=>r.section==='experimental'));
+  const previous=saved.attempts.find(a=>a.id===saved.selected);
+  if (!previous || !load(previous)) start(0);
+  else if (current.status==='active') end('paused','page_reopen');
+  updateChallenge();
+  for (const id of ['scheduled','extra']) $(id).onchange=()=>selectChallenge($(id).value);
+  $('pause').onclick=()=>{end('paused','explicit'); updateChallenge();};
+  $('resume').onclick=()=>{current.status='active'; event('resume'); startClock(); updateChallenge();};
+  $('reset').onclick=()=>{
+    clearDrag();
+    const index=data.findIndex(r=>r.code===current.challenge);
+    const prior=current.id;
+    if (current.status==='active'||current.status==='paused') end('abandoned','restart');
+    if (current.status==='solved') event('restart',{reason:'new_attempt'});
+    start(index); updateChallenge();
+    $('attempts').value=prior; syncFeedback();
+  };
+  $('abandon').onclick=()=>{end('abandoned','explicit'); updateChallenge();};
+  $('newAttempt').onclick=()=>{start(data.findIndex(r=>r.code===current.challenge)); updateChallenge();};
+  $('undo').onclick=()=>{
+    clearDrag();
+    if (current.status==='active' && undo()) {
+      const undone=current.route.pop();
+      event('undo',{undone});
+      $('msg').textContent='Jogada desfeita.';
+      render();
+    }
+  };
+  $('exportOne').onclick=()=>exportRecords(true);
+  $('exportAll').onclick=()=>exportRecords(false);
+  $('attempts').onchange=syncFeedback;
+  $('feedback').onsubmit=ev=>{
+    ev.preventDefault();
+    const read=id=>$(id).value===''?null:Number($(id).value);
+    const target=feedbackAttempt();
+    if (target.status==='active') return;
+    target.feedback={difficulty:read('difficulty'),effort:read('effort'),focus:read('focus'),
+      strategy:$('strategy').value||null,replay:$('replay').value||null,notes:$('notes').value.trim()};
+    const prior=target.events.at(-1);
+    target.events.push({type:'feedback',elapsed_ms:prior.elapsed_ms,interval_ms:null,
+      board:prior.board,bridges:prior.bridges,route_moves:prior.route_moves,status:target.status,
+      value:{...target.feedback}});
+    persist();
+    $('msg').textContent='Avaliação salva nesta partida.';
+  };
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden) {
+      stopClock();
+      if (current.status==='active') event('checkpoint',{reason:'hidden'});
+    } else startClock();
+  });
+  window.addEventListener('pagehide',()=>{if (current.status==='active') end('paused','pagehide');});
+  window.addEventListener('pageshow',e=>{if (e.persisted) updateChallenge();});
+}
+
+let drag=null;const board=$('board');function point(ev){const p=board.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;return p.matrixTransform(board.getScreenCTM().inverse())}function cell(p){let col=Math.round((p.x-47)/75),row=Math.round((p.y-47)/75);return col>=0&&col<4&&row>=0&&row<4&&Math.abs(p.x-47-col*75)<=37.5&&Math.abs(p.y-47-row*75)<=37.5?row*4+col:-1}function clearDrag(){if(!drag)return;const id=drag.id;drag=null;if(board.hasPointerCapture(id))board.releasePointerCapture(id)}board.addEventListener('pointerdown',ev=>{if(drag||!ev.isPrimary||ev.button!==0)return;const g=ev.target.closest('[data-i]');if(!g)return;const i=+g.dataset.i;drag={id:ev.pointerId,i,x:ev.clientX,y:ev.clientY,moved:false,old:s};board.setPointerCapture(ev.pointerId);ev.preventDefault()});board.addEventListener('pointermove',ev=>{if(!drag||drag.id!==ev.pointerId||!b[drag.i])return;if(!drag.moved&&Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y)<6)return;if(!drag.moved){drag.moved=true;s=drag.i;render();const original=board.querySelector('[data-i="'+s+'"]');const ghost=original.cloneNode(true);ghost.removeAttribute('data-i');ghost.removeAttribute('tabindex');ghost.removeAttribute('role');ghost.setAttribute('aria-hidden','true');ghost.style.pointerEvents='none';original.style.opacity='.3';board.appendChild(ghost);drag.ghost=ghost}const p=point(ev);drag.ghost.setAttribute('transform','translate('+(p.x-47-drag.i%4*75)+' '+(p.y-47-Math.floor(drag.i/4)*75)+')')});board.addEventListener('pointerup',ev=>{if(!drag||drag.id!==ev.pointerId)return;const d=drag;const j=cell(point(ev));clearDrag();if(!d.moved){s=d.old;choose(d.i);return}if(j>=0&&legal(d.i,j)){s=d.i;choose(j)}else{s=d.old;$('msg').textContent='Destino inválido. Peça devolvida à origem.';render()}});function cancelDrag(ev){if(drag&&drag.id===ev.pointerId){const old=drag.old;clearDrag();s=old;render()}}board.addEventListener('pointercancel',cancelDrag);board.addEventListener('lostpointercapture',cancelDrag);function setMode(m){clearDrag();mode=m;$('bridgeMode').setAttribute('aria-pressed',String(m==='bridge'));$('barrierMode').setAttribute('aria-pressed',String(m==='barrier'));render()}$('bridgeMode').onclick=()=>setMode('bridge');$('barrierMode').onclick=()=>setMode('barrier');
+board.addEventListener('click', ev => {
+  const cell = ev.target.closest('[data-i]');
+  if (ev.detail === 0 && cell) choose(+cell.dataset.i);
+});
+
+
+boot();
+</script>
+</html>
